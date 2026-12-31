@@ -1,5 +1,5 @@
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyList};
+use pyo3::types::{PyDict, PyList, PyTzInfo};
 use pyo3::exceptions::{PyRecursionError, PyTypeError, PyValueError};
 use pyo3::IntoPyObjectExt;
 use std::collections::BTreeMap;
@@ -156,7 +156,7 @@ fn value_from_py(ob: &Bound<'_, PyAny>, depth: usize) -> PyResult<Value> {
                 let key: String = k.extract()?;
                 map.insert(key.into(), value_from_py(&v, depth + 1)?);
             }
-            Value::Object(map)
+            Value::Object(map.into())
         },
         "float" => Value::Float(NotNan::new(ob.extract::<f64>()?)
                                         .map_err(|_|
@@ -176,6 +176,14 @@ fn value_from_py(ob: &Bound<'_, PyAny>, depth: usize) -> PyResult<Value> {
         },
         "NoneType" => Value::Null,
         "str" => Value::from(ob.extract::<String>()?),
+        // What `remap` returns for a timestamp, so that an event can go through a second program.
+        // One without a time zone is refused, because it would be a guess.
+        "datetime" => {
+            if ob.getattr("tzinfo")?.is_none() {
+                return Err(PyValueError::new_err("a datetime needs a time zone"));
+            }
+            Value::Timestamp(ob.call_method1("astimezone", (PyTzInfo::utc(ob.py())?,))?.extract()?)
+        },
         _ => return Err(PyTypeError::new_err("Unsupported type"))
     };
 

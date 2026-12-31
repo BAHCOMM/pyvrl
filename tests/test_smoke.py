@@ -1,4 +1,4 @@
-import datetime, random, threading, uuid
+import datetime, pickle, random, threading, uuid
 import pytest
 from pyvrl import Transform
 
@@ -18,6 +18,22 @@ def test_scalar_outputs():
 
 def test_nested_output():
     assert run('.a = {"b": ["c", 1, {"d": "e"}]}\n.') == {"a": {"b": ["c", 1, {"d": "e"}]}}
+
+def test_the_class_can_be_pickled():
+    assert pickle.loads(pickle.dumps(Transform)) is Transform
+
+
+def test_timestamp_input():
+    ts = datetime.datetime(2024, 1, 2, 3, 4, 5, 678901, tzinfo=datetime.timezone.utc)
+    assert Transform('.ts = timestamp!(.ts)\n.').remap({"ts": ts}) == {"ts": ts}
+    elsewhere = ts.astimezone(datetime.timezone(datetime.timedelta(hours=-6)))
+    assert Transform('.').remap({"ts": elsewhere}) == {"ts": ts}
+
+
+def test_timestamp_without_a_time_zone_is_refused():
+    with pytest.raises(ValueError, match="time zone"):
+        Transform('.').remap({"ts": datetime.datetime(2024, 1, 2)})
+
 
 def test_timestamp_output():
     out = run('.t = t\'2024-01-02T03:04:05Z\'\n.')["t"]

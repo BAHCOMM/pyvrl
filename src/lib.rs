@@ -15,7 +15,8 @@ use vrl::{
 
 use value::VrlValue;
 
-#[pyclass]
+// With its module, so that Spark and other users of pickle find the class.
+#[pyclass(module = "pyvrl")]
 #[derive(Clone)]
 struct Transform {
     #[pyo3(get)]
@@ -53,7 +54,7 @@ impl Transform {
     fn run(&self, input: Value) -> PyResult<Value> {
         let mut target = TargetValue {
             value: input,
-            metadata: Value::Object(BTreeMap::new()),
+            metadata: Value::Object(BTreeMap::new().into()),
             secrets: Secrets::default(),
         };
 
